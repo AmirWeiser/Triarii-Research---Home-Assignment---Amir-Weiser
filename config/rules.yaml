@@ -1,0 +1,20 @@
+# Seeded once at ingestion startup (see rule_seed_log). Later changes go through the API.
+rules:
+  - rule_id: rule-ism-high-power
+    name: High power in protected ISM band
+    type: power_threshold
+    band: { min_mhz: 2400.0, max_mhz: 2483.5 }
+    threshold_dbm: -50.0
+    min_duration_s: 10
+    resolve_after_s: 60
+    severity: HIGH
+    enabled: true
+  - rule_id: rule-gnss-l1-interference
+    name: Interference in GNSS L1 band
+    type: power_threshold
+    band: { min_mhz: 1559.0, max_mhz: 1610.0 }
+    threshold_dbm: -90.0
+    min_duration_s: 5
+    resolve_after_s: 30
+    severity: CRITICAL
+    enabled: true

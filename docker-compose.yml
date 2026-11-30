@@ -1,0 +1,91 @@
+# Production/VM stack. Images are pulled by tag (IMAGE_TAG = git commit SHA).
+# Local development adds docker-compose.local.yml to build the image instead.
+name: rfam
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+x-app: &app
+  image: ${IMAGE_REPO:-ghcr.io/amirweiser/rf-alert-manager}:${IMAGE_TAG:?IMAGE_TAG must be set}
+  restart: unless-stopped
+  logging: *logging
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [backend]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rfam}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-rfam}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *logging
+    # AOF (fsync every second) so stream entries and consumer-group state survive restarts.
+    # noeviction: never silently drop stream data; producers get an error instead.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec",
+              "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  ingestion:
+    <<: *app
+    command: ["uvicorn", "rfam.ingestion.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rfam}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rfam}
+      REDIS_URL: redis://redis:6379/0
+      RULES_FILE: /app/config/rules.yaml
+      MAX_FUTURE_SKEW_S: ${MAX_FUTURE_SKEW_S:-300}
+
+  alert-manager:
+    <<: *app
+    command: ["uvicorn", "rfam.alertmanager.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rfam}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rfam}
+      REDIS_URL: redis://redis:6379/0
+      CONSUMER_NAME: alert-manager-1
+      CONTINUITY_GAP_S: ${CONTINUITY_GAP_S:-5}
+      SIGNAL_FREQ_TOLERANCE_MHZ: ${SIGNAL_FREQ_TOLERANCE_MHZ:-0.5}
+      MAX_EVENT_LATENESS_S: ${MAX_EVENT_LATENESS_S:-120}
+      RESOLVER_INTERVAL_S: ${RESOLVER_INTERVAL_S:-2}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports: ["${HTTP_PORT:-80}:80"]   # the only published port
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      ingestion: { condition: service_healthy }
+      alert-manager: { condition: service_healthy }
+    networks: [backend]
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+
+networks:
+  backend:

@@ -1,0 +1,28 @@
+# Public entry point. Paths are routed to the owning service.
+:80 {
+	encode gzip
+
+	handle /api/v1/alerts* {
+		reverse_proxy alert-manager:8000
+	}
+	handle /health/alert-manager {
+		rewrite * /health
+		reverse_proxy alert-manager:8000
+	}
+	handle /metrics/alert-manager {
+		rewrite * /metrics
+		reverse_proxy alert-manager:8000
+	}
+	handle /health/ingestion {
+		rewrite * /health
+		reverse_proxy ingestion:8000
+	}
+	handle /metrics/ingestion {
+		rewrite * /metrics
+		reverse_proxy ingestion:8000
+	}
+	# /health, /metrics, /api/v1/observations, /api/v1/sensors, /api/v1/rules
+	handle {
+		reverse_proxy ingestion:8000
+	}
+}

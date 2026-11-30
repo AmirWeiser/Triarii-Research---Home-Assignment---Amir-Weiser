@@ -1,0 +1,11 @@
+# Local development: build the image from source instead of pulling it.
+# docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  ingestion:
+    build: { context: ., args: { GIT_SHA: local } }
+  alert-manager:
+    build: { context: ., args: { GIT_SHA: local } }
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]   # for running pytest from the host
+  redis:
+    ports: ["127.0.0.1:6379:6379"]
