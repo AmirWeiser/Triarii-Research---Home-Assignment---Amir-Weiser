@@ -25,14 +25,19 @@ variable "repo_url" {
   default = "https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser.git"
 }
 
-variable "github_repo" {
-  description = "owner/name allowed to assume the deploy role via OIDC"
-  type        = string
-  default     = "AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser"
-}
 
 variable "create_github_oidc_provider" {
   description = "Set false if the account already has the token.actions.githubusercontent.com provider"
   type        = bool
   default     = true
+}
+
+variable "github_oidc_subject" {
+  description = <<-EOT
+    Exact OIDC "sub" claim allowed to assume the deploy role. GitHub now embeds immutable owner/repo IDs
+    (repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:<env>), which also prevents a re-created repo with the
+    same name from matching. Found in CloudTrail (AssumeRoleWithWebIdentity events).
+  EOT
+  type        = string
+  default     = "repo:AmirWeiser@123477471/Triarii-Research---Home-Assignment---Amir-Weiser@1477676420:environment:production"
 }

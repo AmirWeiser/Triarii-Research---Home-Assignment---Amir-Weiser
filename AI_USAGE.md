@@ -51,7 +51,11 @@ These are the actual issues encountered in this session (not hypothetical):
 10. **SSM document used bash-only `set -o pipefail`.** `aws:runShellScript` executes with `/bin/sh` (dash) on
     Ubuntu, so the first real deploy failed with `set: Illegal option -o pipefail`. Changed to `set -eu`
     (`deploy.sh` itself is a bash script and keeps `pipefail`).
-11. Minor: Ruff's `B008` rule flagged FastAPI's idiomatic `Depends()`/`Query()` defaults; ignored in config.
+11. **OIDC trust policy used the old `sub` claim format.** The first CI deploy failed with
+    `Not authorized to perform sts:AssumeRoleWithWebIdentity`. CloudTrail showed GitHub now sends
+    `repo:AmirWeiser@<owner_id>/<repo>@<repo_id>:environment:production`; the trust policy now matches that exact
+    (ID-pinned) subject.
+12. Minor: Ruff's `B008` rule flagged FastAPI's idiomatic `Depends()`/`Query()` defaults; ignored in config.
     The first draft of the resolver SQL multiplied a float column by a `text()` interval, which the AI rewrote
     to `make_interval(secs => ...)` before running it.
 
