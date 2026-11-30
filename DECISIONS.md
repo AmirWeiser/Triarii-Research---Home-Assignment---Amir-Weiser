@@ -141,10 +141,13 @@ direction-finding would be needed to separate them.
   workflow or `deploy/ci-ssm.sh rollback` (previous SHA or any SHA).
   *Tested*: automatic restore after a release that really replaced a running container and failed its health
   check (`evidence/auto-rollback-test.md`); manual rollback through the SSM document
-  (`evidence/vm-rollback-and-reboot.txt`). The `rollback` workflow uses the same SSM document but has not been
-  run from the GitHub UI.
-- **Merge blocking**: a GitHub ruleset on `main` requires the `lint-and-test` check and a pull request.
-  Repository admins are on the bypass list (single-developer convenience); a stricter setup would remove it.
+  (`evidence/vm-rollback-and-reboot.txt`); and the `rollback` GitHub workflow run from the UI with an empty input
+  (run [46415066079](https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser/actions/runs/46415066079)),
+  which switched the live VM from `fb5162c` to the previous release `224777d` in 35 s; the next merge to `main`
+  rolled forward again.
+- **Merge blocking**: a GitHub ruleset on `main` (active, empty bypass list) requires a pull request and the
+  `lint-and-test` check, and blocks force pushes. Verified with PR #1, which added a failing test: the required
+  checks failed and the merge button was disabled (`evidence/07-merge-blocked.png`); the PR was closed unmerged.
 - Brief downtime during deploys (containers are recreated); zero-downtime was not attempted.
 
 ## Known limitations (not production-ready)
@@ -162,6 +165,8 @@ direction-finding would be needed to separate them.
   Terraform state is local (not shared/locked).
 - **Schema management.** Tables are created with `create_all`; no migrations, and rollback restores code,
   config and images but not data/schema.
+- Caddy has no container health check (the image defines none); its health is covered indirectly because every
+  deploy check and smoke test goes through it.
 - The deploy smoke test writes one observation (`sensor_id=smoke-test`, 5 MHz, out of every rule band) per
   deployment into production data.
 

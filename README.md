@@ -110,8 +110,9 @@ Shell access for debugging (no SSH needed): `aws ssm start-session --target <ins
 1. GitHub → Settings → Environments → `production`: deployment branches = `main`; add the variables from
    `terraform output github_environment_variables` (`AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `DEPLOY_INSTANCE_ID`,
    `SSM_DOCUMENT_NAME`, `PUBLIC_URL`). No secrets are needed (OIDC; `GITHUB_TOKEN` for GHCR).
-2. Settings → Rules → Rulesets: ruleset on the default branch requiring the **`lint-and-test`** status check
-   (and PRs), so a failing test blocks the merge.
+2. Settings → Rules → Rulesets: ruleset on the default branch requiring a pull request and the
+   **`lint-and-test`** status check, with an empty bypass list, so a failing test blocks the merge. All changes to
+   `main` then go through PRs; merging a PR is the push that triggers build and deploy.
 3. The GHCR package `ghcr.io/amirweiser/rf-alert-manager` must be **public** so the VM pulls without
    credentials (it inherits the public repository's visibility; verify under the package settings).
 
