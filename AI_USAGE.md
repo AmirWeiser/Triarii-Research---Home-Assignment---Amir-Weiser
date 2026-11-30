@@ -1,25 +1,34 @@
 # AI usage
 
-## Tools and division of work
+## Tools
 
-- **Claude Code** (Anthropic, model Claude Opus 5.5), used in the terminal with access to the repository, Docker,
-  Terraform and the AWS CLI on my machine.
-- **What I did:** wrote the working brief (stack, priorities, constraints), approved the architecture plan,
-  sent design corrections during implementation (items 1–4 and 13 below, plus requirements for scoped OIDC/SSM
-  permissions, deploying config together with the image, and verifying both services' SHA), authorized the AWS
-  resources and the rollback test, and configured the GitHub `production` environment and the `main` ruleset.
-- **What the AI did:** read the assignment, proposed the architecture, wrote the code, tests, simulator,
-  container/compose/proxy config, Terraform/cloud-init, workflows, deploy scripts and documentation, and ran the
-  verification (tests, local stack, simulator, `terraform apply`, SSM commands on the VM, pipeline monitoring).
-  With my authorization it also used my logged-in browser to open and close the merge-blocking demo PR, removed
-  the admin bypass from the ruleset, and captured the screenshots in `evidence/` (browser pages and real console
-  windows running the shown commands).
+- **Claude Code** (Anthropic, Claude Opus 5.5): implementation and execution, in the terminal with access to the
+  repository, Docker, Terraform and the AWS CLI on my machine, and (with my authorization) my browser.
+- **ChatGPT** (OpenAI): a second, independent reviewer. Used for architecture planning, reviewing Claude Code's
+  plan and the repository, identifying design gaps, designing the rollback test, and the final audit.
+
+## Division of work
+
+- **My decisions and approvals:** the working brief (stack, priorities, constraints, no unnecessary
+  infrastructure); approving the architecture; choosing AWS and the `t3.small` size; deciding which review
+  findings to apply and sending them to Claude Code as corrections (items 1–4 and 13 below, plus scoped OIDC/SSM
+  permissions, deploying configuration together with the image, and verifying both services' SHA); authorizing AWS
+  provisioning, the rollback tests, the PR demo and removal of the ruleset bypass; configuring the GitHub
+  `production` environment and the original `main` ruleset; signing in to the AWS console for the VM screenshot.
+- **ChatGPT's role:** recommendations only. Its reviews informed the corrections I sent; it did not write code or
+  run anything in this repository.
+- **Claude Code's role:** read the assignment, proposed the initial architecture, wrote the code, tests,
+  simulator, container/compose/proxy config, Terraform/cloud-init, workflows, deploy scripts and documentation,
+  and ran all verification (tests, local stack, simulator, `terraform apply`, SSM commands on the VM, pipeline
+  monitoring). In my browser it opened and closed the merge-blocking PR, removed the ruleset's admin bypass, ran
+  the rollback workflow, merged the final PRs, and captured the screenshots in `evidence/` (browser pages and real
+  console windows running the shown commands).
 
 ## Where the AI was wrong or incomplete, and what changed
 
 Only issues that actually occurred in this project are listed.
 
-**Design gaps I caught in review**
+**Design gaps found in review (my corrections, informed by ChatGPT's reviews)**
 
 1. **Interrupted signals looked continuous.** The first plan published only *matching* observations, so a
    signal dipping below threshold between two matches would count as persistent. Fix: ingestion also publishes

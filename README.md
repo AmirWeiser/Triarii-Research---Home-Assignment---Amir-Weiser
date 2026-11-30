@@ -13,6 +13,9 @@ one container image behind a **Caddy** reverse proxy, with **PostgreSQL** for st
 
 **Live deployment:** http://100.56.0.52 — e.g. `/health`, `/health/alert-manager`, `/api/v1/alerts`,
 `/api/v1/rules`, `/docs`. Plain HTTP, no authentication (see Known limitations in DECISIONS.md).
+To minimize cost the EC2 instance is **stopped between reviews** and can be started on request; the Elastic IP,
+data and deployed release are preserved, and the services start automatically on boot (see *Restarting the
+stopped VM* below).
 
 ## API (through the proxy)
 
@@ -36,7 +39,7 @@ Interactive docs: `/docs` (ingestion).
 Requirements: Docker with Compose v2.
 
 ```bash
-cp .env.example .env            # set POSTGRES_PASSWORD to a random value; HTTP_PORT=8088 if 80 is taken
+cp .env.example .env            # set POSTGRES_PASSWORD to a random value (HTTP_PORT=8088 locally)
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build --wait
 curl -s localhost:8088/health; curl -s localhost:8088/health/alert-manager
 ```
@@ -135,6 +138,21 @@ Shell access for debugging (no SSH needed): `aws ssm start-session --target <ins
   INSTANCE_ID=<id> SSM_DOCUMENT=rfam-deploy deploy/ci-ssm.sh rollback ""
   ```
 - Release state on the VM: `/opt/rfam/state/current_sha`, `previous_sha`, `history`.
+
+## Restarting the stopped VM
+
+Requires AWS credentials for the account. No redeploy, Terraform or GitHub change is needed: the Elastic IP is
+kept, and `rfam.service` plus `restart: unless-stopped` start the last deployed release on boot.
+
+```bash
+aws ec2 start-instances --region us-east-1 --instance-ids <instance_id>
+aws ec2 wait instance-status-ok --region us-east-1 --instance-ids <instance_id>
+# optional: confirm the SSM agent is back (needed only for deploys/rollbacks)
+aws ssm describe-instance-information --region us-east-1   --filters Key=InstanceIds,Values=<instance_id> --query 'InstanceInformationList[].PingStatus' --output text
+deploy/smoke-test.sh http://<elastic_ip> "$(git rev-parse origin/main)"   # health, version, APIs, ingest, metrics
+```
+
+To stop it again: `aws ec2 stop-instances --region us-east-1 --instance-ids <instance_id>`.
 
 ## Configuration (environment variables)
 
