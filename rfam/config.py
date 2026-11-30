@@ -8,8 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", case_sensitive=False)
 
-    database_url: str = "postgresql+psycopg://rfam:rfam@localhost:5432/rfam"
-    redis_url: str = "redis://localhost:6379/0"
+    database_url: str = "postgresql+psycopg://rfam:rfam@127.0.0.1:5432/rfam"
+    redis_url: str = "redis://127.0.0.1:6379/0"
     stream_name: str = "rf.matches"
     stream_maxlen: int = 100_000  # approximate cap so Redis memory stays bounded
 

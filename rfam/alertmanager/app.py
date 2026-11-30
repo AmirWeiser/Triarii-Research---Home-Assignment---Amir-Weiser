@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
-from sqlalchemy import select
+from sqlalchemy import any_, select
 from sqlalchemy.orm import Session
 
 from rfam.alertmanager.models import AlertObservationRow, AlertRow
@@ -97,7 +97,7 @@ def list_alerts(
     if severity:
         stmt = stmt.where(AlertRow.severity == severity)
     if sensor_id:
-        stmt = stmt.where(AlertRow.sensor_ids.any(sensor_id))
+        stmt = stmt.where(any_(AlertRow.sensor_ids) == sensor_id)
     if rule_id:
         stmt = stmt.where(AlertRow.rule_id == rule_id)
     if min_freq_mhz is not None:
