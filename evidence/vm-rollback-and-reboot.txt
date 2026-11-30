@@ -1,0 +1,17 @@
+# Captured 2026-11-30 against the AWS VM (i-0cd93ea4f773720ef, http://100.56.0.52)
+
+## Manual deploy via SSM document, then rollback
+==> deploying 13fb232bc35b6c620ea757551b354c5916d22922 (currently running: d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca)
+==> health + API checks passed for 13fb232bc35b6c620ea757551b354c5916d22922
+==> deployed 13fb232bc35b6c620ea757551b354c5916d22922; previous=d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca
+SSM status: Success
+--- rollback
+rolling back to previous SHA d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca
+==> deploying d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca (currently running: 13fb232bc35b6c620ea757551b354c5916d22922)
+==> health + API checks passed for d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca
+==> deployed d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca; previous=13fb232bc35b6c620ea757551b354c5916d22922
+SSM status: Success
+
+## aws ec2 reboot-instances -> services back without manual action
+after reboot: {"service":"alert-manager","status":"ok","version":"d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca","database":"ok","consumer":"ok","resolver":"ok"}
+{"service":"ingestion","status":"ok","version":"d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca","database":"ok","redis":"ok"}
