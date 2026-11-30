@@ -128,7 +128,7 @@ resource "aws_ssm_document" "deploy" {
           timeoutSeconds: "900"
           runCommand:
             - |
-              set -euo pipefail
+              set -eu
               ACTION="{{ action }}"; SHA="{{ sha }}"
               if [ "$ACTION" = rollback ] && [ -z "$SHA" ]; then
                 SHA="$(cat /opt/rfam/state/previous_sha)"; echo "rolling back to previous SHA $SHA"

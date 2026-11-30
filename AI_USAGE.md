@@ -48,7 +48,10 @@ These are the actual issues encountered in this session (not hypothetical):
 9. **Other sensors' pending matches were not folded into a newly opened alert.** Found when the simulator
    reported `occurrences=60` for ~80 matching observations from two sensors. Changed: on opening, the alert
    absorbs pending runs of other sensors for the same signal.
-10. Minor: Ruff's `B008` rule flagged FastAPI's idiomatic `Depends()`/`Query()` defaults; ignored in config.
+10. **SSM document used bash-only `set -o pipefail`.** `aws:runShellScript` executes with `/bin/sh` (dash) on
+    Ubuntu, so the first real deploy failed with `set: Illegal option -o pipefail`. Changed to `set -eu`
+    (`deploy.sh` itself is a bash script and keeps `pipefail`).
+11. Minor: Ruff's `B008` rule flagged FastAPI's idiomatic `Depends()`/`Query()` defaults; ignored in config.
     The first draft of the resolver SQL multiplied a float column by a `text()` interval, which the AI rewrote
     to `make_interval(secs => ...)` before running it.
 
