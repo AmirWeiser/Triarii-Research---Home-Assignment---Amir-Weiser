@@ -9,7 +9,10 @@ one container image behind a **Caddy** reverse proxy, with **PostgreSQL** for st
 - [ARCHITECTURE.md](ARCHITECTURE.md) — components, data flow, data model, deployment topology (diagrams)
 - [DECISIONS.md](DECISIONS.md) — trade-offs, late-event policy, message guarantees, limitations
 - [AI_USAGE.md](AI_USAGE.md) — how AI was used and where it was wrong
-- [evidence/](evidence/) — screenshots
+- [evidence/](evidence/) — captured test runs and screenshots
+
+**Live deployment:** http://100.56.0.52 — e.g. `/health`, `/health/alert-manager`, `/api/v1/alerts`,
+`/api/v1/rules`, `/docs`. Plain HTTP, no authentication (see Known limitations in DECISIONS.md).
 
 ## API (through the proxy)
 

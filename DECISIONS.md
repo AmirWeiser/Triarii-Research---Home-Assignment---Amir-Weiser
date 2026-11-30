@@ -136,19 +136,41 @@ direction-finding would be needed to separate them.
   answer. Then the pipeline runs `deploy/smoke-test.sh` from the runner against the public URL: both health
   endpoints (incl. DB connectivity and SHA), rules/alerts/sensors APIs, a real ingest (an out-of-band
   observation from `sensor_id=smoke-test`), and `/metrics`.
-- **Rollback**: automatic on the VM if verification fails (redeploys the last good SHA and the job fails);
-  automatic from CI if the external smoke test fails; manual via the `rollback` workflow (previous SHA or any SHA).
-- **Merge blocking**: enforced by a GitHub ruleset on `main` requiring the `lint-and-test` check.
+- **Rollback**: automatic on the VM if verification fails (redeploys the last good SHA with its compose/Caddy
+  config, and the job fails); automatic from CI if the external smoke test fails; manual via the `rollback`
+  workflow or `deploy/ci-ssm.sh rollback` (previous SHA or any SHA).
+  *Tested*: automatic restore after a release that really replaced a running container and failed its health
+  check (`evidence/auto-rollback-test.md`); manual rollback through the SSM document
+  (`evidence/vm-rollback-and-reboot.txt`). The `rollback` workflow uses the same SSM document but has not been
+  run from the GitHub UI.
+- **Merge blocking**: a GitHub ruleset on `main` requires the `lint-and-test` check and a pull request.
+  Repository admins are on the bypass list (single-developer convenience); a stricter setup would remove it.
 - Brief downtime during deploys (containers are recreated); zero-downtime was not attempted.
 
-## Not production-ready / future improvements
+## Known limitations (not production-ready)
 
-- Transactional outbox (see above); Alembic migrations instead of `create_all`; retention/partitioning for
-  `observations` and `alert_observations`.
-- HTTPS + authentication/authorization on the API (currently open, including rules management and `/metrics`).
-- Alert-manager consumer is a single replica; the design (advisory locks, idempotency, XAUTOCLAIM) allows more,
-  but it was not load tested.
-- Managed Postgres/Redis with backups; Terraform remote state (S3 + locking); monitoring stack
-  (Prometheus/Grafana) and alerting on `rfam_alert_event_errors_total` / pending messages.
+- **Unauthenticated plain HTTP.** All endpoints, including rules management, alert actions and `/metrics`, are
+  public with no authentication and no TLS (there is no DNS name; Caddy would add TLS automatically with one).
+- **DB → Redis publication gap.** Observations are committed before events are published; a crash or Redis
+  outage in between loses alert events for stored observations (see *Message guarantees*; fix: transactional
+  outbox).
+- **Signal identity is frequency-only.** Unrelated emitters within ±0.5 MHz merge into one alert; a drifting
+  emitter can split (see *Signal identity*).
+- **Time assumptions.** Sensor clocks must be roughly NTP-synced; events older than 120 s are ignored for
+  alerting; a consumer outage longer than `resolve_after_s` can resolve an alert that is still active.
+- **Single VM, single replica.** No HA; Postgres/Redis run in containers on the same VM with no backups;
+  Terraform state is local (not shared/locked).
+- **Schema management.** Tables are created with `create_all`; no migrations, and rollback restores code,
+  config and images but not data/schema.
+- The deploy smoke test writes one observation (`sensor_id=smoke-test`, 5 MHz, out of every rule band) per
+  deployment into production data.
+
+## Future improvements
+
+- Transactional outbox; Alembic migrations; retention/partitioning for `observations` and `alert_observations`.
+- API authentication (e.g. API keys / OIDC) and HTTPS with a DNS name.
+- Managed Postgres/Redis with backups; Terraform remote state (S3 + locking); Prometheus/Grafana and alerting on
+  `rfam_alert_event_errors_total` and pending stream messages.
+- Load test and multiple consumer replicas (the design — advisory locks, idempotency, `XAUTOCLAIM` — allows it).
 - `multi_sensor` and `sensor_silence` rules, webhook notifications, zero-downtime deploys.
 - Signal identity using location/bandwidth to avoid merging unrelated nearby emitters.

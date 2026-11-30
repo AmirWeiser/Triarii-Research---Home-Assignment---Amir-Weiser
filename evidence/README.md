@@ -1,23 +1,24 @@
 # Evidence
 
-Screenshots / captured output demonstrating the running system:
+## Captured output (text)
 
 | File | Shows |
 |---|---|
-| simulator-local-run.txt | simulator against the local compose stack: burst ignored, alert opened, auto-resolved |
-| vm-rollback-and-reboot.txt | SSM deploy + rollback on the VM, services restored after VM reboot |
-| simulator-vm-run.txt | simulator against the deployed VM (commit baacba4, deployed by the pipeline): 4/4 expectations met |
-| CI run 46407146904 | https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser/actions/runs/46407146904 — test → build → deploy-and-verify green |
-| CI run 46407610277 | branch `demo/failing-test`: lint-and-test fails, build/deploy skipped |
+| `simulator-local-run.txt` | Simulator against the local compose stack: background and burst ignored, alert opened, auto-resolved (4/4) |
+| `simulator-vm-run.txt` | Simulator against the AWS VM (release deployed by the pipeline): 4/4 expectations met |
+| `auto-rollback-test.md` | Broken release (existing image, broken alert-manager config) deployed via SSM → unhealthy → automatic restore of the previous image **and** configuration; data identical before/after |
+| `vm-rollback-and-reboot.txt` | Manual rollback via the SSM document; services back automatically after `reboot` |
 
-## Screenshots to capture (PNG, add to this folder)
+GitHub Actions history (all runs): https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser/actions
 
-| File | How |
+## Screenshots (PNG)
+
+| File | Content |
 |---|---|
-| `01-vm-ec2-console.png` | AWS console → EC2 → instance `rfam-vm` (Ubuntu 24.04, t3.small, running) |
-| `02-containers.png` | `aws ssm start-session --target <instance_id>` then `sudo docker ps` (5 healthy containers) |
-| `03-simulator-alerts.png` | `python simulator/simulate.py --url http://<VM_IP> --rate 2` — phases 1-3 PASS |
-| `04-auto-resolve.png` | same run, phase 4 PASS + `curl http://<VM_IP>/api/v1/alerts?state=RESOLVED` |
-| `05-pipeline.png` | GitHub Actions run: lint-and-test → build-and-publish → deploy-and-verify all green |
-| `06-deployed-version.png` | `curl http://<VM_IP>/health` and `/health/alert-manager` showing `version` = commit SHA |
-| `07-merge-blocked.png` | PR from `demo/failing-test`: failing `lint-and-test`, merge blocked |
+| `01-vm.png` | EC2 instance `rfam-vm`: running, Ubuntu 24.04, t3.small |
+| `02-containers.png` | `docker ps` on the VM: 5 containers, app images tagged with the deployed SHA, healthy |
+| `03-simulator-alert-opened.png` | Simulator against the VM: phases 1–3 PASS (no alert for burst, one alert from two sensors) |
+| `04-simulator-auto-resolved.png` | Phase 4 PASS + `RESOLVED`/`auto` alert from the API |
+| `05-pipeline.png` | One `main` run: lint-and-test → build-and-publish → deploy-and-verify green |
+| `06-deployed-sha.png` | `/health` and `/health/alert-manager` through the proxy reporting the same SHA as the pipeline run |
+| `07-merge-blocked.png` | PR with a failing test: `lint-and-test` failed, merge blocked |
