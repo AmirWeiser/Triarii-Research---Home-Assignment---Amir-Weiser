@@ -1,0 +1,25 @@
+
+=== 1. background: 5 sensors, quiet / out-of-band signals
+    expected: no alert
+    sent 70 observations in 8s
+
+=== 2. short burst: sensor-02 @ 2462.0 MHz, -35 dBm for 3s
+    expected: NO alert (too short)
+    sent 36 observations in 3s
+    sent 35 observations in 4s
+    [PASS] no alert for the burst
+
+=== 3. persistent emitter: sensor-01 + sensor-03 @ 2437.0 MHz, ~-38 dBm for 20s
+    expected: one OPEN alert after ~10s, deduplicated across both sensors
+    sent 266 observations in 20s
+    alert alrt-06ec3501a965 state=OPEN sensors=['sensor-01', 'sensor-03'] occurrences=76 peak=-36.1 first=2026-11-30T11:15:33.792000Z last=2026-11-30T11:15:53.588000Z
+    [PASS] exactly one alert opened
+    [PASS] alert has both sensors
+
+=== 4. emitter disappears; background continues for 75s
+    expected: alert auto-RESOLVED
+    sent 705 observations in 75s
+    alert alrt-06ec3501a965 state=RESOLVED resolution=auto resolved_at=2026-11-30T11:16:53.990311Z
+    [PASS] alert auto-resolved
+
+=== SUMMARY: 4/4 expectations met
