@@ -1,0 +1,99 @@
+name: ci-cd
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: lint-and-test
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rfam
+          POSTGRES_PASSWORD: rfam # throwaway CI-only database, not a secret
+          POSTGRES_DB: rfam
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U rfam" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://rfam:rfam@127.0.0.1:5432/rfam_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check . && ruff format --check .
+      - name: Pytest
+        run: pytest -v
+
+  build:
+    name: build-and-publish
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: ghcr.io/amirweiser/rf-alert-manager:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: deploy-and-verify
+    needs: build
+    runs-on: ubuntu-24.04
+    # Environment "production" is restricted to the main branch; the AWS role trusts only this environment.
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC -> short-lived AWS credentials, no stored AWS keys
+    env:
+      INSTANCE_ID: ${{ vars.DEPLOY_INSTANCE_ID }}
+      SSM_DOCUMENT: ${{ vars.SSM_DOCUMENT_NAME }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Deploy exact image SHA via SSM (VM verifies health, auto-rolls back on failure)
+        id: deploy
+        run: deploy/ci-ssm.sh deploy "${GITHUB_SHA}"
+      - name: Smoke test through the public reverse proxy
+        run: deploy/smoke-test.sh "${PUBLIC_URL}" "${GITHUB_SHA}"
+      - name: Roll back if the external smoke test failed
+        # only when the VM accepted the deploy but the external check failed (VM already self-heals otherwise)
+        if: failure() && steps.deploy.outcome == 'success'
+        run: deploy/ci-ssm.sh rollback ""

@@ -1,0 +1,42 @@
+name: rollback
+
+# Manual rollback: redeploys the previously deployed SHA (or a specific SHA) together with the
+# compose file, Caddyfile and scripts from that same commit.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Commit SHA to deploy (empty = previous deployed SHA)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      INSTANCE_ID: ${{ vars.DEPLOY_INSTANCE_ID }}
+      SSM_DOCUMENT: ${{ vars.SSM_DOCUMENT_NAME }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Roll back via SSM
+        env:
+          TARGET_SHA: ${{ inputs.sha }}
+        run: |
+          if [ -n "$TARGET_SHA" ]; then deploy/ci-ssm.sh deploy "$TARGET_SHA"; else deploy/ci-ssm.sh rollback ""; fi
+      - name: Smoke test
+        run: deploy/smoke-test.sh "${PUBLIC_URL}" ""

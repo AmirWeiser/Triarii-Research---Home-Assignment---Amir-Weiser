@@ -1,0 +1,60 @@
+#cloud-config
+# Provisions the Ubuntu 24.04 VM: Docker, bounded logs, swap, SSM agent, repo checkout,
+# a locally generated secret .env (never leaves the VM) and a boot-time systemd unit.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - git
+  - curl
+  - ca-certificates
+
+swap:
+  filename: /swapfile
+  size: 1073741824
+
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+  - path: /etc/systemd/system/rfam.service
+    content: |
+      [Unit]
+      Description=RF Alert Manager stack (docker compose)
+      Requires=docker.service
+      After=docker.service network-online.target
+      Wants=network-online.target
+      # nothing to start until the pipeline has deployed a first version
+      ConditionPathExists=/opt/rfam/state/deploy.env
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      WorkingDirectory=/opt/rfam/repo
+      ExecStart=/usr/bin/docker compose -p rfam --env-file /opt/rfam/.env --env-file /opt/rfam/state/deploy.env -f /opt/rfam/repo/docker-compose.yml up -d --remove-orphans
+      ExecStop=/usr/bin/docker compose -p rfam --env-file /opt/rfam/.env --env-file /opt/rfam/state/deploy.env -f /opt/rfam/repo/docker-compose.yml stop
+      TimeoutStartSec=300
+
+      [Install]
+      WantedBy=multi-user.target
+  - path: /etc/journald.conf.d/size.conf
+    content: |
+      [Journal]
+      SystemMaxUse=200M
+
+runcmd:
+  - systemctl enable --now docker
+  # SSM agent ships as a snap on Canonical AMIs; make sure it is installed and running
+  - snap list amazon-ssm-agent || snap install amazon-ssm-agent --classic
+  - systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
+  - mkdir -p /opt/rfam/state
+  - git clone ${repo_url} /opt/rfam/repo
+  - git config --system --add safe.directory /opt/rfam/repo
+  - |
+    if [ ! -f /opt/rfam/.env ]; then
+      umask 077
+      printf 'POSTGRES_USER=rfam\nPOSTGRES_DB=rfam\nPOSTGRES_PASSWORD=%s\nHTTP_PORT=80\n' "$(openssl rand -hex 24)" > /opt/rfam/.env
+    fi
+  - systemctl daemon-reload
+  - systemctl enable rfam.service
+  - systemctl restart docker
