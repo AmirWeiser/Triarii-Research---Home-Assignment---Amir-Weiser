@@ -47,7 +47,7 @@ deploy.env: IMAGE_TAG=224777d3e2998c53b30822a7001ea3e2dd2fb28c
 2026-11-30T10:56:54Z d7a8d8fe04de1fa88e9255d0c6c52427477cd0ca
 2026-11-30T11:14:39Z baacba4224847a2ded75c691c9a146f4d66c7635
 2026-11-30T11:19:31Z 224777d3e2998c53b30822a7001ea3e2dd2fb28c
-DATABASE_URL=postgresql+psycopg://:***@postgres:5432/rfam
+DATABASE_URL=postgresql+psycopg://rfam:***@postgres:5432/rfam
 NAMES                  IMAGE                                                                          STATUS
 rfam-alert-manager-1   ghcr.io/amirweiser/rf-alert-manager:224777d3e2998c53b30822a7001ea3e2dd2fb28c   Up About a minute (healthy)
 rfam-ingestion-1       ghcr.io/amirweiser/rf-alert-manager:224777d3e2998c53b30822a7001ea3e2dd2fb28c   Up 5 minutes (healthy)
