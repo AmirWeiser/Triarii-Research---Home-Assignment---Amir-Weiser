@@ -69,6 +69,9 @@ jobs:
   deploy:
     name: deploy-and-verify
     needs: build
+    # Repository variable switch for when the AWS environment is intentionally torn down to save cost.
+    # Unset or anything other than 'false' = deploy as normal; lint/tests and the SHA-tagged image always run.
+    if: vars.DEPLOY_ENABLED != 'false'
     runs-on: ubuntu-24.04
     # Environment "production" is restricted to the main branch; the AWS role trusts only this environment.
     environment: production
