@@ -98,6 +98,17 @@ def test_deduplication_updates_existing_alert(session):
     assert a.last_seen == T0 + timedelta(seconds=13)
 
 
+def test_other_sensors_pending_matches_are_folded_into_new_alert(session):
+    events = []
+    for t in range(0, 11):
+        events += [ev(t, sensor="s1"), ev(t + 0.5, sensor="s2", freq=2437.1, power=-30)]
+    feed(session, events)
+    [a] = alerts(session)
+    assert a.sensor_ids == ["s1", "s2"]
+    assert a.occurrences == 22 and a.peak_power_dbm == -30
+    assert session.scalars(select(SignalTrackerRow)).all() == []
+
+
 def test_far_frequency_is_a_different_signal(session):
     feed(session, [ev(t) for t in range(0, 11)])
     feed(session, [ev(t, freq=2450.0) for t in range(0, 11)])

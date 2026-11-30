@@ -188,9 +188,33 @@ def _apply_match(session: Session, event: RfEvent, cfg: LifecycleConfig, now: da
     if duration < rule.min_duration_s:
         return "pending"
 
-    _open_alert(session, event, run)
+    alert = _open_alert(session, event, run)
     session.delete(tracker)
+    _absorb_other_sensor_trackers(session, alert, event, cfg)
     return "opened"
+
+
+def _absorb_other_sensor_trackers(session: Session, alert: AlertRow, event: RfEvent, cfg: LifecycleConfig) -> None:
+    """Fold other sensors' pending runs of the same signal into the newly opened alert."""
+    others = session.scalars(
+        select(SignalTrackerRow)
+        .where(SignalTrackerRow.rule_id == alert.rule_id, SignalTrackerRow.sensor_id != event.sensor_id)
+        .with_for_update()
+    ).all()
+    for t in others:
+        if abs(t.frequency_mhz - alert.frequency_mhz) > cfg.signal_freq_tolerance_mhz:
+            continue
+        # only runs that are still current relative to the alert (not old, disconnected episodes)
+        run = [m for m in t.matches if _ts(m) >= alert.first_seen - timedelta(seconds=cfg.continuity_gap_s)]
+        for m in run:
+            _update_alert(
+                session,
+                alert,
+                RfEvent(
+                    f"{m['id']}:{alert.rule_id}", "match", m["id"], t.sensor_id, _ts(m), m["f"], m["p"], event.rule
+                ),
+            )
+        session.delete(t)
 
 
 def _update_alert(session: Session, alert: AlertRow, event: RfEvent) -> None:
