@@ -143,12 +143,15 @@ direction-finding would be needed to separate them.
   check (`evidence/auto-rollback-test.md`); manual rollback through the SSM document
   (`evidence/vm-rollback-and-reboot.txt`); and the `rollback` GitHub workflow run from the UI with an empty input
   (run [46415066079](https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser/actions/runs/46415066079)),
-  which switched the live VM from `fb5162c` to the previous release `224777d` in 35 s; the next merge to `main`
+  which switched the then-live VM from `fb5162c` to the previous release `224777d` in 35 s; the next merge to `main`
   rolled forward again.
 - **Merge blocking**: a GitHub ruleset on `main` (active, empty bypass list) requires a pull request and the
   `lint-and-test` check, and blocks force pushes. Verified with PR #1, which added a failing test: the required
   checks failed and the merge button was disabled (`evidence/07-merge-blocked.png`); the PR was closed unmerged.
 - Brief downtime during deploys (containers are recreated); zero-downtime was not attempted.
+- **Cost control**: after verification the AWS environment was removed with `terraform destroy`. A repository
+  variable `DEPLOY_ENABLED=false` then skips only the deploy job, so `main` stays green and keeps publishing
+  SHA-tagged images; unset or `true` restores normal deployment. Recreation is documented in the README.
 
 ## Known limitations (not production-ready)
 

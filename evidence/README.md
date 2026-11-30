@@ -1,11 +1,13 @@
 # Evidence
 
 All screenshots are genuine captures of real interfaces taken on 2026-11-30: GitHub pages in a logged-in
-browser, and real console windows running the shown commands against the live AWS VM (`http://100.56.0.52`).
+browser, and real console windows running the shown commands against the AWS VM that was live at the time
+(`http://100.56.0.52`). The environment was later removed with `terraform destroy` to avoid cost; it can be
+recreated from the README, and that IP address is no longer assigned to it.
 
 > **Note on SHAs.** Committing this evidence triggers another pipeline run and deployment, so screenshots show
 > the release that was live when they were taken (`fb5162c`), not necessarily the final deployed SHA. The final
-> SHA is reported by `/health` and `/health/alert-manager` on the live VM.
+> deployed SHA (`d7ed0cb`) was verified via `/health` and `/health/alert-manager` before the environment was removed.
 
 ## Screenshots
 
@@ -13,7 +15,7 @@ browser, and real console windows running the shown commands against the live AW
 |---|---|
 | [01-vm.png](01-vm.png) | AWS EC2 console, instance `rfam-vm`: Running, t3.small, Elastic/public IP 100.56.0.52, IMDSv2 required, IAM role for SSM, AMI `ubuntu-noble-24.04`. Two crops of the same console page (summary + AMI rows) joined by a grey line; the header and rows showing the AWS account ID were cropped out |
 | [02-containers.png](02-containers.png) | `docker ps` on the VM, executed through **AWS SSM** (no SSH): Ubuntu 24.04.5 LTS, deployed release SHA, 5 containers; both app containers run `ghcr.io/amirweiser/rf-alert-manager:<sha>` and are healthy |
-| [03-simulator-alert-opened.png](03-simulator-alert-opened.png) | Simulator against the live VM: background traffic and a 3 s burst open no alert; a 20 s emitter seen by two sensors opens exactly **one** OPEN alert containing both sensors |
+| [03-simulator-alert-opened.png](03-simulator-alert-opened.png) | Simulator against the AWS VM: background traffic and a 3 s burst open no alert; a 20 s emitter seen by two sensors opens exactly **one** OPEN alert containing both sensors |
 | [04-simulator-auto-resolved.png](04-simulator-auto-resolved.png) | Same run: emitter stops, alert auto-resolves (`resolution=auto`, 60 s after its last observation), `SUMMARY: 4/4 expectations met`, and the RESOLVED alert from the API |
 | [05-pipeline.png](05-pipeline.png) | GitHub Actions run [46409768706](https://github.com/AmirWeiser/Triarii-Research---Home-Assignment---Amir-Weiser/actions/runs/46409768706) on `main`: lint-and-test → build-and-publish → deploy-and-verify, all green |
 | [06-deployed-sha.png](06-deployed-sha.png) | Both live health endpoints through the reverse proxy report the same `version` as `origin/main` at that time, with DB/Redis/consumer/resolver `ok` |

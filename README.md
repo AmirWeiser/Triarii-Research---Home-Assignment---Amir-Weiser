@@ -11,11 +11,11 @@ one container image behind a **Caddy** reverse proxy, with **PostgreSQL** for st
 - [AI_USAGE.md](AI_USAGE.md) — how AI was used and where it was wrong
 - [evidence/](evidence/) — captured test runs and screenshots
 
-**Live deployment:** http://100.56.0.52 — e.g. `/health`, `/health/alert-manager`, `/api/v1/alerts`,
-`/api/v1/rules`, `/docs`. Plain HTTP, no authentication (see Known limitations in DECISIONS.md).
-To minimize cost the EC2 instance is **stopped between reviews** and can be started on request; the Elastic IP,
-data and deployed release are preserved, and the services start automatically on boot (see *Restarting the
-stopped VM* below).
+**Deployment status:** the AWS environment was deployed and verified end to end through the pipeline (see
+[evidence/](evidence/)), then removed with `terraform destroy` to avoid ongoing cost. It is **not currently
+running**; it can be recreated on demand in about 10 minutes (see *Recreating the environment* below). While it is
+removed, the repository variable `DEPLOY_ENABLED=false` skips only the deploy job; lint, tests and the SHA-tagged
+image publish still run on every push to `main`.
 
 ## API (through the proxy)
 
@@ -125,7 +125,7 @@ Shell access for debugging (no SSH needed): `aws ssm start-session --target <ins
 |---|---|---|
 | `lint-and-test` | every push and PR | Ruff + pytest against Postgres/Redis service containers |
 | `build-and-publish` | push to `main`, after tests | builds the image, pushes `ghcr.io/amirweiser/rf-alert-manager:<commit-sha>` |
-| `deploy-and-verify` | after build | OIDC → AWS; `aws ssm send-command rfam-deploy action=deploy sha=<sha>`; the VM checks out that commit (compose/Caddy/scripts) and runs `deploy/deploy.sh`, which pulls the image, waits for health checks, verifies both services report `version == sha`, and **auto-rolls back** on failure. Then `deploy/smoke-test.sh` checks from the runner, through the public proxy: both health endpoints (incl. DB), rules/alerts/sensors APIs, a real ingest, metrics. If that fails, CI triggers a rollback. |
+| `deploy-and-verify` | after build (unless repository variable `DEPLOY_ENABLED` is `false`) | OIDC → AWS; `aws ssm send-command rfam-deploy action=deploy sha=<sha>`; the VM checks out that commit (compose/Caddy/scripts) and runs `deploy/deploy.sh`, which pulls the image, waits for health checks, verifies both services report `version == sha`, and **auto-rolls back** on failure. Then `deploy/smoke-test.sh` checks from the runner, through the public proxy: both health endpoints (incl. DB), rules/alerts/sensors APIs, a real ingest, metrics. If that fails, CI triggers a rollback. |
 
 ## Rollback
 
@@ -139,20 +139,37 @@ Shell access for debugging (no SSH needed): `aws ssm start-session --target <ins
   ```
 - Release state on the VM: `/opt/rfam/state/current_sha`, `previous_sha`, `history`.
 
-## Restarting the stopped VM
+## Recreating the environment
 
-Requires AWS credentials for the account. No redeploy, Terraform or GitHub change is needed: the Elastic IP is
-kept, and `rfam.service` plus `restart: unless-stopped` start the last deployed release on boot.
+The VM, Elastic IP, IAM roles, OIDC provider, security group and SSM document were removed with
+`terraform destroy`. The repository, GHCR images (`ghcr.io/amirweiser/rf-alert-manager:<sha>`, public) and
+pipeline history are unchanged. To bring the live system back (requires AWS credentials):
 
-```bash
-aws ec2 start-instances --region us-east-1 --instance-ids <instance_id>
-aws ec2 wait instance-status-ok --region us-east-1 --instance-ids <instance_id>
-# optional: confirm the SSM agent is back (needed only for deploys/rollbacks)
-aws ssm describe-instance-information --region us-east-1   --filters Key=InstanceIds,Values=<instance_id> --query 'InstanceInformationList[].PingStatus' --output text
-deploy/smoke-test.sh http://<elastic_ip> "$(git rev-parse origin/main)"   # health, version, APIs, ingest, metrics
-```
+1. **Provision** (≈3 min, then ≈3 min for cloud-init and the SSM agent):
+   ```bash
+   cd infra/terraform
+   terraform init && terraform apply
+   terraform output github_environment_variables
+   ```
+2. **Update GitHub** → Settings → Environments → `production` → variables: set `DEPLOY_INSTANCE_ID` and
+   `PUBLIC_URL` from the output (`AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` and `SSM_DOCUMENT_NAME` are unchanged because
+   their names are fixed). Then Settings → Secrets and variables → Actions → set repository variable
+   `DEPLOY_ENABLED` to `true` (or delete it).
+3. **Wait for the SSM agent** (`Online`):
+   ```bash
+   aws ssm describe-instance-information --region us-east-1      --filters Key=InstanceIds,Values=<instance_id> --query 'InstanceInformationList[].PingStatus' --output text
+   ```
+4. **Deploy the existing image of the latest `main` commit** (no rebuild): Actions → `rollback` → Run workflow
+   with the 40-character SHA of `main` as input. It runs the same SSM deploy, health/version checks and smoke
+   test as the pipeline. (Or merge any PR to `main`, which builds and deploys through the full pipeline.)
+5. **Verify and demo**:
+   ```bash
+   deploy/smoke-test.sh http://<public_ip> "$(git rev-parse origin/main)"
+   python simulator/simulate.py --url http://<public_ip> --rate 2      # expect SUMMARY: 4/4
+   ```
 
-To stop it again: `aws ec2 stop-instances --region us-east-1 --instance-ids <instance_id>`.
+The database starts empty (the earlier demo data was not kept); rules are re-seeded from `config/rules.yaml`.
+To remove everything again: set `DEPLOY_ENABLED=false`, then `terraform destroy` in `infra/terraform`.
 
 ## Configuration (environment variables)
 
