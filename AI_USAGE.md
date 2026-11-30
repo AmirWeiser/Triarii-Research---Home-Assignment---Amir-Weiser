@@ -11,6 +11,9 @@
 - **What the AI did:** read the assignment, proposed the architecture, wrote the code, tests, simulator,
   container/compose/proxy config, Terraform/cloud-init, workflows, deploy scripts and documentation, and ran the
   verification (tests, local stack, simulator, `terraform apply`, SSM commands on the VM, pipeline monitoring).
+  With my authorization it also used my logged-in browser to open and close the merge-blocking demo PR, removed
+  the admin bypass from the ruleset, and captured the screenshots in `evidence/` (browser pages and real console
+  windows running the shown commands).
 
 ## Where the AI was wrong or incomplete, and what changed
 
